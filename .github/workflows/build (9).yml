@@ -1,0 +1,55 @@
+name: Build AutoSurround AirFast
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository herunterladen
+        uses: actions/checkout@v5
+
+      - name: Java 21 einrichten
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Projektdateien pruefen
+        shell: bash
+        run: |
+          for file in build.gradle settings.gradle gradle.properties \
+            src/main/java/de/autosurround/AutoSurroundClient.java \
+            src/main/resources/fabric.mod.json; do
+            if [ ! -f "$file" ]; then
+              echo "::error file=$file::Datei fehlt im Repository: $file"
+              exit 1
+            fi
+          done
+
+      - name: Gradle 9.2.1 einrichten
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Fabric-Mod kompilieren
+        run: gradle --no-daemon --stacktrace build
+
+      - name: Erzeugte JARs anzeigen
+        run: ls -lah build/libs/
+
+      - name: Fertige Mod hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoSurround-AirFast-JAR
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+            !build/libs/*-dev.jar
+          if-no-files-found: error
